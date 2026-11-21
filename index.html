@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>清冰箱 FridgeRescue — 剩菜剩料不知道做啥？点一点就知道</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; background: #fdf6ec; color: #333; line-height: 1.6; }
+  header { background: #b4552d; color: #fff; padding: 26px 20px 20px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; opacity: .92; font-size: 15px; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
+  .note { background: #fff7e8; border: 1px solid #f0d9a8; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #7a5a1e; margin-bottom: 16px; }
+  .search { width: 100%; padding: 12px 14px; font-size: 16px; border: 2px solid #b4552d; border-radius: 10px; background: #fff; }
+  .cat { margin-top: 22px; }
+  .cat h3 { margin: 0 0 10px; font-size: 16px; color: #b4552d; border-bottom: 2px solid #f3e2cd; padding-bottom: 4px; }
+  .inggrid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ing { border: 1px solid #d8c3a5; background: #fff; color: #333; border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
+  .ing:hover { border-color: #b4552d; }
+  .ing.sel { background: #b4552d; color: #fff; border-color: #b4552d; }
+  .tray { background: #fff; border: 1px solid #ead9bd; border-radius: 10px; padding: 16px; margin-top: 24px; }
+  .tray h2 { margin: 0 0 8px; font-size: 18px; }
+  .tray .sel { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .chip { background: #fdeede; border-radius: 8px; padding: 5px 6px 5px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip button { border: none; background: none; cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 5px; color: #b4552d; }
+  .chip button.urgent-on { background: #c0392b; color: #fff; }
+  .chip button.rm { color: #999; }
+  .tray .actions { margin-top: 10px; }
+  .btn { background: #b4552d; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 15px; cursor: pointer; margin-right: 8px; }
+  .btn.ghost { background: #fff; color: #b4552d; border: 1px solid #b4552d; }
+  .status { font-size: 13px; color: #2e7d32; margin-top: 8px; min-height: 20px; }
+  .listtext { white-space: pre-wrap; background: #fdf6ec; border: 1px dashed #d8c3a5; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; display: none; }
+  .listtext.show { display: block; }
+  .group { margin-top: 28px; }
+  .group h2 { font-size: 18px; margin: 0 0 4px; }
+  .group h2 .n { color: #b4552d; }
+  .group .sub { font-size: 13px; color: #888; margin: 0 0 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid #ead9bd; border-radius: 10px; padding: 14px; cursor: pointer; }
+  .card:hover { border-color: #b4552d; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card .meta { font-size: 13px; color: #888; }
+  .card .miss { font-size: 13px; color: #c0392b; margin-top: 6px; }
+  .card .ok { font-size: 13px; color: #2e7d32; margin-top: 6px; }
+  .card .urgent-tag { display: inline-block; background: #c0392b; color: #fff; font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  .card .detail { margin-top: 10px; border-top: 1px dashed #e0d0b8; padding-top: 10px; font-size: 14px; }
+  .card .detail .ings { color: #555; margin-bottom: 8px; }
+  .card .detail ol { margin: 0; padding-left: 20px; }
+  .card .detail li { margin-bottom: 4px; }
+  .empty { color: #888; padding: 24px 0; text-align: center; }
+  footer { max-width: 960px; margin: 0 auto; padding: 0 16px 40px; color: #999; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>清冰箱 FridgeRescue</h1>
+  <p>冰箱里剩了点菜，不知道做啥？点一点手头有的食材，马上告诉你能做哪几道菜，缺啥一目了然。</p>
+</header>
+<main>
+  <div class="note">家里常备的调料不用选，菜谱默认你都有：葱姜蒜、油盐酱醋、糖、料酒、淀粉、干辣椒、蚝油、番茄酱、豆瓣酱、鸡精。</div>
+  <input id="q" class="search" type="search" placeholder="搜食材，例如：西红柿、土豆、xhs…" autocomplete="off">
+  <div id="ingGrid"></div>
+
+  <section class="tray">
+    <h2>我冰箱里有 <span id="selCount"></span></h2>
+    <p style="margin:0;color:#666;font-size:14px;">点上面的食材加进来。快坏的食材点一下「临期」，用它的菜会排在前面。点名字旁边的 × 可以去掉。</p>
+    <div class="sel" id="selected"></div>
+    <div class="actions">
+      <button id="btnCopy" class="btn">复制缺料清单</button>
+      <button id="btnClear" class="btn ghost">清空</button>
+    </div>
+    <div class="status" id="copyStatus"></div>
+    <pre class="listtext" id="listText"></pre>
+  </section>
+
+  <div id="results"></div>
+</main>
+<footer>
+  <p>内置 60 道家常菜，全部离线可用，不联网、不调任何 API、不上传你的食材清单。单文件打开即用，下载到手机上也能离线看。</p>
+</footer>
+
+<script>
+// ---------- 纯函数层：食材、菜谱、匹配、缺料清单、搜索 ----------
+// 在 Node 自测里透过 module.exports 取用；浏览器里直接挂在全域。
+(function (root) {
+  'use strict';
+
+  var CATEGORIES = [
+    { id: 'leafy', name: '叶菜' },
+    { id: 'melon', name: '瓜果' },
+    { id: 'root', name: '根茎' },
+    { id: 'fungi', name: '菌菇豆制品' },
+    { id: 'flower', name: '花菜' },
+    { id: 'meat', name: '肉蛋海鲜' },
+    { id: 'staple', name: '主食干货' }
+  ];
+
+  // py：名字拼音首字母，搜「xhs」能找到西红柿
+  var INGREDIENTS = [
+    { id: 'cabbage', name: '白菜', cat: 'leafy', py: 'BC' },
+    { id: 'greens', name: '青菜', cat: 'leafy', py: 'QC' },
+    { id: 'lettuce', name: '生菜', cat: 'leafy', py: 'SC' },
+    { id: 'spinach', name: '菠菜', cat: 'leafy', py: 'BC' },
+    { id: 'chive', name: '韭菜', cat: 'leafy', py: 'JC' },
+    { id: 'oil-lettuce', name: '油麦菜', cat: 'leafy', py: 'YMC' },
+    { id: 'tomato', name: '西红柿', cat: 'melon', py: 'XHS' },
+    { id: 'cucumber', name: '黄瓜', cat: 'melon', py: 'HG' },
+    { id: 'eggplant', name: '茄子', cat: 'melon', py: 'QZ' },
+    { id: 'pepper', name: '青椒', cat: 'melon', py: 'QJ' },
+    { id: 'luffa', name: '丝瓜', cat: 'melon', py: 'SG' },
+    { id: 'wax-gourd', name: '冬瓜', cat: 'melon', py: 'DG' },
+    { id: 'pumpkin', name: '南瓜', cat: 'melon', py: 'NG' },
+    { id: 'corn', name: '玉米', cat: 'melon', py: 'YM' },
+    { id: 'potato', name: '土豆', cat: 'root', py: 'TD' },
+    { id: 'carrot', name: '胡萝卜', cat: 'root', py: 'HLB' },
+    { id: 'onion', name: '洋葱', cat: 'root', py: 'YC' },
+    { id: 'yam', name: '山药', cat: 'root', py: 'SY' },
+    { id: 'asparagus-lettuce', name: '莴笋', cat: 'root', py: 'WC' },
+    { id: 'mushroom', name: '香菇', cat: 'fungi', py: 'XG' },
+    { id: 'wood-ear', name: '木耳', cat: 'fungi', py: 'ME' },
+    { id: 'kelp', name: '海带', cat: 'fungi', py: 'HD' },
+    { id: 'seaweed', name: '紫菜', cat: 'fungi', py: 'ZC' },
+    { id: 'tofu', name: '豆腐', cat: 'fungi', py: 'DF' },
+    { id: 'fuzhu', name: '腐竹', cat: 'fungi', py: 'FZ' },
+    { id: 'long-bean', name: '豆角', cat: 'fungi', py: 'DJ' },
+    { id: 'pea', name: '豌豆', cat: 'fungi', py: 'WD' },
+    { id: 'broccoli', name: '西兰花', cat: 'flower', py: 'XLH' },
+    { id: 'pork', name: '猪肉', cat: 'meat', py: 'ZR' },
+    { id: 'chicken', name: '鸡肉', cat: 'meat', py: 'JR' },
+    { id: 'beef', name: '牛肉', cat: 'meat', py: 'NR' },
+    { id: 'mutton', name: '羊肉', cat: 'meat', py: 'YR' },
+    { id: 'egg', name: '鸡蛋', cat: 'meat', py: 'JD' },
+    { id: 'shrimp', name: '虾', cat: 'meat', py: 'X' },
+    { id: 'ham', name: '火腿', cat: 'meat', py: 'HT' },
+    { id: 'rice', name: '米饭', cat: 'staple', py: 'MF' },
+    { id: 'noodle', name: '面条', cat: 'staple', py: 'MT' },
+    { id: 'wrapper', name: '饺子皮', cat: 'staple', py: 'JZP' },
+    { id: 'flour', name: '面粉', cat: 'staple', py: 'MF' },
+    { id: 'vermicelli', name: '粉丝', cat: 'staple', py: 'FS' },
+    { id: 'peanut', name: '花生', cat: 'staple', py: 'HS' }
+  ];
+
+  // 家里默认有的常备调料，不计入缺料
+  var PANTRY = ['葱', '姜', '蒜', '油', '盐', '酱油', '醋', '糖', '料酒', '淀粉', '干辣椒', '蚝油', '番茄酱', '豆瓣酱', '鸡精'];
+
+  function R(id, name, time, level, ings, steps) {
+    return {
+      id: id, name: name, time: time, level: level,
+      ings: ings.map(function (x) { return { id: x[0], amt: x[1] }; }),
+      steps: steps
+    };
+  }
+
+  var RECIPES = [
+    R('r01', '西红柿炒鸡蛋', 10, '简单', [['tomato', '2个'], ['egg', '3个']],
+      ['西红柿切块，鸡蛋打散加少许盐。', '热锅凉油，鸡蛋炒散盛出。', '留底油下西红柿炒出汁。', '倒回鸡蛋，加糖和盐调味，翻匀出锅。']),
+    R('r02', '土豆丝炒肉', 15, '简单', [['potato', '1个'], ['pork', '150克'], ['pepper', '1个']],
+      ['土豆切丝泡水去淀粉，青椒切丝，肉切丝加料酒淀粉抓匀。', '热油滑炒肉丝变色盛出。', '爆香蒜末，下土豆丝大火快炒。', '加青椒和肉丝，加盐生抽翻匀出锅。']),
+    R('r03', '青椒土豆丝', 10, '简单', [['potato', '1个'], ['pepper', '2个']],
+      ['土豆切细丝泡水，青椒切丝。', '热锅倒油，下蒜末爆香。', '土豆丝大火快炒 2 分钟。', '加青椒丝、盐和醋，翻匀出锅。']),
+    R('r04', '麻婆豆腐', 15, '中等', [['tofu', '1块'], ['pork', '100克']],
+      ['豆腐切块焯水，肉末加料酒炒散。', '下豆瓣酱炒出红油。', '加水烧开，下豆腐小火炖 5 分钟。', '勾芡收汁，撒花椒粉和葱花。']),
+    R('r05', '鱼香肉丝', 20, '中等', [['pork', '200克'], ['wood-ear', '1小把'], ['carrot', '半根'], ['pepper', '1个']],
+      ['肉切丝加料酒淀粉上浆，木耳泡发切丝，胡萝卜青椒切丝。', '调鱼香汁：醋、糖、生抽、淀粉和水。', '热油滑炒肉丝变色盛出。', '下配菜快炒，加肉丝和鱼香汁，大火收汁。']),
+    R('r06', '宫保鸡丁', 20, '中等', [['chicken', '300克'], ['peanut', '1小把'], ['pepper', '2个'], ['carrot', '半根']],
+      ['鸡肉切丁加料酒淀粉抓匀，花生米炸香，青椒胡萝卜切丁。', '调宫保汁：醋、糖、生抽、料酒和淀粉。', '热油滑炒鸡丁变色盛出。', '爆香干辣椒，下配菜和鸡丁，淋汁翻匀，撒花生米。']),
+    R('r07', '地三鲜', 20, '中等', [['potato', '1个'], ['eggplant', '1个'], ['pepper', '1个']],
+      ['土豆、茄子、青椒切块。', '茄子过油炸软捞出，土豆炸至金黄。', '留底油爆香蒜末，下三样翻炒。', '加生抽、糖和盐调味，勾薄芡出锅。']),
+    R('r08', '西红柿鸡蛋面', 15, '简单', [['tomato', '1个'], ['egg', '2个'], ['noodle', '1把']],
+      ['面条煮熟捞出过凉水，鸡蛋炒散盛出。', '西红柿切块炒出汁，加水烧开。', '下面条煮 2 分钟。', '倒回鸡蛋，加盐调味，撒葱花出锅。']),
+    R('r09', '韭菜炒鸡蛋', 10, '简单', [['chive', '1把'], ['egg', '3个']],
+      ['韭菜洗净切段，鸡蛋打散加盐。', '热锅凉油，鸡蛋炒散盛出。', '留底油下韭菜大火快炒。', '倒回鸡蛋翻匀，立即出锅。']),
+    R('r10', '蒜蓉西兰花', 10, '简单', [['broccoli', '1颗']],
+      ['西兰花切小朵，焯水 1 分钟捞出。', '热锅倒油，下蒜末爆香。', '下西兰花大火快炒。', '加盐和少许蚝油，翻匀出锅。']),
+    R('r11', '蒜蓉油麦菜', 10, '简单', [['oil-lettuce', '1把']],
+      ['油麦菜洗净切段。', '热锅倒油，下蒜末爆香。', '下油麦菜大火快炒 1 分钟。', '加盐调味，立即出锅。']),
+    R('r12', '红烧茄子', 20, '中等', [['eggplant', '2个'], ['pork', '100克']],
+      ['茄子切滚刀块，肉末加料酒炒散。', '茄子下油锅炸软捞出。', '留底油爆香蒜末，下肉末和茄子。', '加生抽、糖和水，小火焖 5 分钟收汁。']),
+    R('r13', '凉拌黄瓜', 10, '简单', [['cucumber', '2根']],
+      ['黄瓜拍扁切段，加盐腌 10 分钟。', '倒掉腌出的水，挤干。', '加蒜末、醋、香油和糖拌匀。', '撒上辣椒油，装盘即可。']),
+    R('r14', '黄瓜炒鸡蛋', 10, '简单', [['cucumber', '1根'], ['egg', '3个']],
+      ['黄瓜切片，鸡蛋打散炒熟盛出。', '热锅留底油，下黄瓜片快炒。', '倒回鸡蛋，加盐调味。', '翻匀出锅。']),
+    R('r15', '酸辣土豆丝', 10, '简单', [['potato', '1个'], ['pepper', '1个'], ['carrot', '半根']],
+      ['土豆切丝泡水，青椒胡萝卜切丝。', '热锅倒油，下干辣椒爆香。', '土豆丝大火快炒 2 分钟。', '加青椒胡萝卜丝、醋和盐，翻匀出锅。']),
+    R('r16', '白菜炖豆腐', 25, '中等', [['cabbage', '半颗'], ['tofu', '1块'], ['pork', '100克']],
+      ['白菜切块，豆腐切块，肉切片。', '热锅爆香葱姜，下肉片炒变色。', '加白菜翻炒，加水烧开。', '下豆腐小火炖 15 分钟，加盐出锅。']),
+    R('r17', '醋溜白菜', 10, '简单', [['cabbage', '半颗']],
+      ['白菜帮切块，菜叶撕片。', '热锅倒油，下干辣椒和蒜末爆香。', '先下白菜帮炒软，再下菜叶。', '加醋、糖和盐，大火翻匀出锅。']),
+    R('r18', '香菇油菜', 10, '简单', [['mushroom', '6朵'], ['greens', '1把']],
+      ['香菇切片，油菜洗净。', '热锅倒油，下蒜末爆香。', '先下香菇炒 2 分钟，再下油菜。', '加盐和蚝油，翻匀出锅。']),
+    R('r19', '蚝油生菜', 10, '简单', [['lettuce', '1颗']],
+      ['生菜洗净撕片，焯水 10 秒捞出。', '摆盘，淋上蚝油。', '热锅爆香蒜末，浇在生菜上。', '撒少许芝麻即可。']),
+    R('r20', '菠菜炒鸡蛋', 10, '简单', [['spinach', '1把'], ['egg', '3个']],
+      ['菠菜洗净切段，焯水捞出挤干。', '鸡蛋打散炒熟盛出。', '热锅留底油，下菠菜快炒。', '倒回鸡蛋，加盐调味出锅。']),
+    R('r21', '豆角炒肉', 20, '中等', [['long-bean', '1把'], ['pork', '150克']],
+      ['豆角切段，肉切丝加料酒淀粉抓匀。', '热油滑炒肉丝变色盛出。', '下豆角大火炒 5 分钟，加水焖 3 分钟。', '加肉丝、蒜末和盐，翻匀出锅。']),
+    R('r22', '干煸豆角', 25, '中等', [['long-bean', '1把'], ['pork', '100克']],
+      ['豆角切段，肉末加料酒炒散。', '热油多放，下豆角煸至起皱捞出。', '留底油爆香干辣椒和蒜末。', '下肉末和豆角，加生抽和糖，大火翻炒出锅。']),
+    R('r23', '茄子豆角', 20, '中等', [['eggplant', '1个'], ['long-bean', '1把']],
+      ['茄子切条，豆角切段。', '茄子过油炸软，豆角炸至起皱，分别捞出。', '留底油爆香蒜末，下茄子和豆角。', '加生抽、糖和盐，大火翻匀出锅。']),
+    R('r24', '土豆炖牛肉', 60, '稍难', [['potato', '2个'], ['beef', '500克'], ['carrot', '1根'], ['onion', '1个']],
+      ['牛肉切块焯水去沫，土豆胡萝卜切块，洋葱切块。', '热锅爆香葱姜，下牛肉加料酒生抽翻炒。', '加水没过牛肉，小火炖 40 分钟。', '下土豆胡萝卜洋葱，再炖 20 分钟，加盐收汁。']),
+    R('r25', '咖喱鸡肉', 30, '中等', [['chicken', '500克'], ['potato', '1个'], ['carrot', '1根'], ['onion', '1个']],
+      ['鸡肉切块，土豆胡萝卜切块，洋葱切丝。', '热锅爆香洋葱，下鸡肉炒变色。', '加土豆胡萝卜和水，小火炖 15 分钟。', '下咖喱块搅化，再炖 5 分钟收汁。']),
+    R('r26', '洋葱炒鸡蛋', 10, '简单', [['onion', '1个'], ['egg', '3个']],
+      ['洋葱切丝，鸡蛋打散炒熟盛出。', '热锅留底油，下洋葱炒软。', '倒回鸡蛋，加盐和生抽。', '翻匀出锅。']),
+    R('r27', '洋葱炒牛肉', 15, '中等', [['onion', '1个'], ['beef', '200克']],
+      ['牛肉切丝加料酒淀粉抓匀，洋葱切丝。', '热油滑炒牛肉丝变色盛出。', '留底油下洋葱炒软。', '倒回牛肉丝，加黑胡椒和盐，翻匀出锅。']),
+    R('r28', '木耳炒鸡蛋', 10, '简单', [['wood-ear', '1小把'], ['egg', '3个']],
+      ['木耳泡发洗净，鸡蛋打散炒熟盛出。', '热锅留底油，下木耳快炒 2 分钟。', '倒回鸡蛋，加盐调味。', '翻匀出锅。']),
+    R('r29', '木须肉', 20, '中等', [['wood-ear', '1小把'], ['egg', '2个'], ['pork', '150克'], ['cucumber', '半根']],
+      ['木耳泡发，肉切片加淀粉抓匀，黄瓜切片。', '鸡蛋炒散盛出，肉片滑炒变色盛出。', '留底油下木耳黄瓜快炒。', '全部倒回，加盐和生抽翻匀出锅。']),
+    R('r30', '胡萝卜炒鸡蛋', 10, '简单', [['carrot', '1根'], ['egg', '3个']],
+      ['胡萝卜切丝，鸡蛋打散炒熟盛出。', '热锅留底油，下胡萝卜丝炒软。', '倒回鸡蛋，加盐调味。', '翻匀出锅。'])
+  ];
+
+RECIPES.push(
+R('r31', '胡萝卜炖羊肉', 60, '稍难', [['carrot', '2根'], ['mutton', '500克'], ['onion', '1个']],
+['羊肉切块焯水去沫，胡萝卜切块，洋葱切块。', '热锅爆香葱姜，下羊肉加料酒翻炒。', '加水没过羊肉，小火炖 40 分钟。', '下胡萝卜洋葱，再炖 20 分钟，加盐出锅。']),
+R('r32', '丝瓜炒鸡蛋', 10, '简单', [['luffa', '1根'], ['egg', '3个']],
+['丝瓜去皮切片，鸡蛋打散炒熟盛出。', '热锅留底油，下丝瓜快炒出水。', '倒回鸡蛋，加盐调味。', '翻匀立即出锅。']),
+R('r33', '冬瓜排骨汤', 45, '中等', [['wax-gourd', '500克'], ['pork', '300克']],
+['排骨焯水去沫，冬瓜切块。', '排骨加水大火烧开，转小火炖 30 分钟。', '下冬瓜再炖 10 分钟。', '加盐调味，撒葱花出锅。']),
+R('r34', '紫菜蛋花汤', 10, '简单', [['seaweed', '1小把'], ['egg', '1个']],
+['紫菜撕碎，鸡蛋打散。', '水烧开，下紫菜煮 1 分钟。', '转小火，淋入蛋液成蛋花。', '加盐和香油，撒葱花出锅。']),
+R('r35', '西红柿鸡蛋汤', 10, '简单', [['tomato', '1个'], ['egg', '2个']],
+['西红柿切块，鸡蛋打散。', '热锅少油，下西红柿炒出汁。', '加水烧开，淋入蛋液。', '加盐调味，撒葱花出锅。']),
+R('r36', '山药排骨汤', 45, '中等', [['yam', '1根'], ['pork', '300克']],
+['排骨焯水去沫，山药去皮切块。', '排骨加水大火烧开，转小火炖 30 分钟。', '下山药再炖 10 分钟。', '加盐调味出锅。']),
+R('r37', '玉米排骨汤', 50, '中等', [['corn', '2根'], ['pork', '300克'], ['carrot', '1根']],
+['排骨焯水去沫，玉米切段，胡萝卜切块。', '排骨加水大火烧开，转小火炖 30 分钟。', '下玉米胡萝卜再炖 15 分钟。', '加盐调味出锅。']),
+R('r38', '海带豆腐汤', 20, '简单', [['kelp', '1小把'], ['tofu', '1块']],
+['海带泡发切丝，豆腐切块。', '水烧开，下海带煮 10 分钟。', '下豆腐再煮 5 分钟。', '加盐和香油，撒葱花出锅。']),
+R('r39', '酸辣汤', 20, '中等', [['tofu', '半块'], ['wood-ear', '1小把'], ['egg', '1个'], ['mushroom', '3朵']],
+['豆腐切丝，木耳香菇切丝。', '水烧开，下木耳香菇豆腐煮 5 分钟。', '加醋、胡椒粉和生抽调味。', '勾芡后淋入蛋液，撒葱花出锅。']),
+R('r40', '蛋炒饭', 15, '简单', [['rice', '1碗'], ['egg', '2个'], ['ham', '50克'], ['carrot', '半根'], ['pea', '1小把']],
+['火腿胡萝卜切丁，豌豆焯水。', '鸡蛋打散炒熟盛出。', '热锅下火腿胡萝卜豌豆翻炒。', '下米饭炒散，加鸡蛋、盐和生抽，翻匀出锅。']),
+R('r41', '扬州炒饭', 20, '中等', [['rice', '1碗'], ['egg', '2个'], ['ham', '50克'], ['shrimp', '6只'], ['pea', '1小把'], ['carrot', '半根']],
+['虾去壳去虾线，火腿胡萝卜切丁，豌豆焯水。', '鸡蛋炒散盛出，虾仁滑炒变色盛出。', '热锅下火腿胡萝卜豌豆翻炒。', '下米饭炒散，加鸡蛋虾仁、盐和生抽，翻匀出锅。']),
+R('r42', '炸酱面', 20, '中等', [['noodle', '1把'], ['pork', '200克'], ['cucumber', '半根']],
+['肉切丁加料酒炒散，黄瓜切丝。', '下黄豆酱小火炒出香味，加水焖 5 分钟。', '面条煮熟捞出过凉水。', '浇上炸酱，摆黄瓜丝拌匀吃。']),
+R('r43', '青菜肉丝面', 15, '简单', [['noodle', '1把'], ['pork', '100克'], ['greens', '1把']],
+['肉切丝加料酒淀粉抓匀，青菜洗净。', '热锅滑炒肉丝变色盛出。', '加水烧开，下面条煮 3 分钟。', '下青菜和肉丝，加盐调味出锅。']),
+R('r44', '鸡蛋煎饼', 15, '简单', [['egg', '2个'], ['flour', '100克']],
+['面粉加水调成糊，鸡蛋打入搅匀。', '平底锅刷油，倒面糊摊平。', '一面定型后翻面。', '两面金黄卷起，切段装盘。']),
+R('r45', '土豆饼', 20, '简单', [['potato', '1个'], ['egg', '1个'], ['flour', '2勺']],
+['土豆擦丝，加鸡蛋和面粉拌匀。', '加盐和葱花调味。', '平底锅刷油，舀面糊摊成小饼。', '两面煎至金黄出锅。']),
+R('r46', '韭菜鸡蛋饺子', 40, '中等', [['wrapper', '1斤'], ['chive', '1把'], ['egg', '3个']],
+['韭菜切碎，鸡蛋炒熟切碎，加盐香油拌成馅。', '饺子皮包入馅，捏紧收口。', '水烧开下饺子，点两次水。', '饺子浮起后捞出，配醋碟吃。']),
+R('r47', '蒸蛋羹', 15, '简单', [['egg', '2个']],
+['鸡蛋打散，加 1.5 倍温水搅匀。', '过筛去浮沫，盖保鲜膜扎几个孔。', '水开后上锅蒸 10 分钟。', '淋生抽和香油，撒葱花。']),
+R('r48', '蒜蓉粉丝虾', 15, '中等', [['shrimp', '8只'], ['vermicelli', '1把']],
+['粉丝泡软铺盘底，虾开背去虾线。', '蒜末加生抽香油调成蒜蓉酱。', '虾摆在粉丝上，铺蒜蓉酱。', '水开后蒸 8 分钟，撒葱花淋热油。']),
+R('r49', '粉丝白菜', 20, '中等', [['vermicelli', '1把'], ['cabbage', '半颗'], ['pork', '100克']],
+['粉丝泡软，白菜切块，肉切片。', '热锅爆香葱姜，下肉片炒变色。', '下白菜翻炒，加水烧开。', '下粉丝小火炖 10 分钟，加盐出锅。']),
+R('r50', '腐竹木耳炒肉', 20, '中等', [['fuzhu', '1小把'], ['wood-ear', '1小把'], ['pork', '150克']],
+['腐竹木耳泡发，肉切片加淀粉抓匀。', '热油滑炒肉片变色盛出。', '留底油下腐竹木耳快炒。', '倒回肉片，加盐和生抽翻匀出锅。']),
+R('r51', '豆腐烧肉', 25, '中等', [['tofu', '1块'], ['pork', '200克']],
+['肉切块焯水，豆腐切块。', '热锅下糖炒出糖色，下肉块翻炒上色。', '加生抽料酒和水，小火炖 20 分钟。', '下豆腐再炖 5 分钟，收汁出锅。']),
+R('r52', '红烧肉', 60, '稍难', [['pork', '500克'], ['egg', '4个']],
+['肉切块焯水，鸡蛋煮熟剥壳。', '热锅下糖炒出糖色，下肉块翻炒上色。', '加生抽料酒和水，小火炖 40 分钟。', '下鸡蛋再炖 15 分钟，大火收汁。']),
+R('r53', '可乐鸡翅', 25, '中等', [['chicken', '8只']],
+['鸡翅两面划刀，焯水去沫。', '热锅少油，下鸡翅煎至两面金黄。', '倒入可乐没过鸡翅，加生抽和姜片。', '小火炖 15 分钟，大火收汁。']),
+R('r54', '红烧鸡块', 30, '中等', [['chicken', '500克'], ['potato', '1个'], ['pepper', '1个']],
+['鸡块焯水去沫，土豆切块，青椒切块。', '热锅爆香葱姜，下鸡块加料酒生抽翻炒。', '加水小火炖 20 分钟，下土豆再炖 10 分钟。', '下青椒和盐，大火收汁出锅。']),
+R('r55', '小鸡炖蘑菇', 50, '稍难', [['chicken', '500克'], ['mushroom', '10朵'], ['potato', '1个']],
+['鸡块焯水去沫，香菇泡发，土豆切块。', '热锅爆香葱姜，下鸡块加料酒生抽翻炒。', '加水和香菇，小火炖 30 分钟。', '下土豆再炖 15 分钟，加盐出锅。']),
+R('r56', '凉拌木耳', 15, '简单', [['wood-ear', '1小把'], ['cucumber', '1根'], ['carrot', '半根']],
+['木耳泡发焯水，黄瓜胡萝卜切丝。', '全部放进碗里，加蒜末。', '加醋、生抽、糖和香油拌匀。', '撒辣椒油，冷藏 10 分钟更爽口。']),
+R('r57', '凉拌海带丝', 15, '简单', [['kelp', '1小把'], ['carrot', '半根']],
+['海带丝泡发焯水，胡萝卜切丝。', '放进碗里，加蒜末和干辣椒。', '加醋、生抽、糖和香油拌匀。', '撒白芝麻装盘。']),
+R('r58', '山药炒木耳', 15, '简单', [['yam', '1根'], ['wood-ear', '1小把'], ['pepper', '1个']],
+['山药去皮切片，木耳泡发，青椒切丝。', '热锅倒油，下蒜末爆香。', '下山药木耳快炒 3 分钟。', '加青椒和盐，翻匀出锅。']),
+R('r59', '南瓜蒸蛋', 20, '简单', [['pumpkin', '200克'], ['egg', '2个']],
+['南瓜切块铺碗底，鸡蛋打散加温水。', '蛋液过筛倒进碗里，盖保鲜膜。', '水开后蒸 15 分钟。', '淋生抽和香油即可。']),
+R('r60', '莴笋炒肉', 15, '中等', [['asparagus-lettuce', '1根'], ['pork', '150克']],
+['莴笋去皮切片，肉切片加淀粉抓匀。', '热油滑炒肉片变色盛出。', '留底油下莴笋快炒 2 分钟。', '倒回肉片，加盐和蒜末翻匀出锅。'])
+);
+
+// ---- 纯函数 ----
+function findIngredient(id) {
+for (var i = 0; i < INGREDIENTS.length; i++) if (INGREDIENTS[i].id === id) return INGREDIENTS[i];
+return null;
+}
+
+function findRecipe(id) {
+for (var i = 0; i < RECIPES.length; i++) if (RECIPES[i].id === id) return RECIPES[i];
+return null;
+}
+
+function ingredientName(id) {
+var g = findIngredient(id);
+return g? g.name: id;
+}
+
+function catName(cat) {
+for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].id === cat) return CATEGORIES[i].name;
+return cat;
+}
+
+// 这道菜还缺哪些食材（id 数组，按菜谱原顺序）
+function missingOf(recipe, selectedIds) {
+var sel = {};
+(selectedIds || []).forEach(function (id) { sel[id] = true;});
+return recipe.ings.filter(function (x) { return!sel[x.id];}).map(function (x) { return x.id;});
+}
+
+// 匹配排序：缺 0 进 full、缺 1 进 miss1、缺 2 进 miss2，缺 3 样以上不展示；
+// 组内先按命中临期食材排前，再按耗时升序。
+function matchRecipes(selectedIds, urgentIds) {
+var sel = {};
+(selectedIds || []).forEach(function (id) { sel[id] = true;});
+var urg = {};
+(urgentIds || []).forEach(function (id) { urg[id] = true;});
+var out = { full: [], miss1: [], miss2: []};
+RECIPES.forEach(function (r) {
+var missing = missingOf(r, selectedIds);
+if (missing.length > 2) return;
+var urgentHit = r.ings.some(function (x) { return urg[x.id] && sel[x.id];});
+var item = { recipe: r, missing: missing, urgentHit: urgentHit};
+if (missing.length === 0) out.full.push(item);
+else if (missing.length === 1) out.miss1.push(item);
+else out.miss2.push(item);
+});
+[out.full, out.miss1, out.miss2].forEach(function (arr) {
+arr.sort(function (a, b) {
+if (a.urgentHit!== b.urgentHit) return a.urgentHit? -1: 1;
+return a.recipe.time - b.recipe.time;
+});
+});
+return out;
+}
+
+// 缺料清单文本：先按菜分组列缺料＋用量，再给一份合并采购清单
+function shoppingListText(recipes, selectedIds) {
+var sel = {};
+(selectedIds || []).forEach(function (id) { sel[id] = true;});
+var groups = [];
+var merged = {};
+var order = [];
+(recipes || []).forEach(function (r) {
+var miss = missingOf(r, selectedIds);
+if (!miss.length) return;
+var lines = miss.map(function (id) {
+var ing = null;
+for (var i = 0; i < r.ings.length; i++) if (r.ings[i].id === id) ing = r.ings[i];
+if (!merged[id]) { merged[id] = { name: ingredientName(id), amts: []}; order.push(id);}
+merged[id].amts.push(ing? ing.amt: '');
+return '· ' + ingredientName(id) + ' ' + (ing? ing.amt: '');
+});
+groups.push('【' + r.name + '】\n' + lines.join('\n'));
+});
+if (!groups.length) return '食材齐全，不用再买菜。';
+var out = '缺料清单（按菜分组）\n' + groups.join('\n');
+out += '\n\n合并采购：\n' + order.map(function (id) {
+var m = merged[id];
+return '· ' + m.name + ' ' + m.amts.join('＋');
+}).join('\n');
+return out;
+}
+
+// 按名字 / 拼音首字母 / id 模糊搜食材
+function searchIngredients(q) {
+q = (q || '').trim().toLowerCase();
+if (!q) return INGREDIENTS.slice();
+return INGREDIENTS.filter(function (g) {
+return g.name.indexOf(q)!== -1 || g.py.toLowerCase().indexOf(q)!== -1 || g.id.indexOf(q)!== -1;
+});
+}
+
+var api = {
+CATEGORIES: CATEGORIES, INGREDIENTS: INGREDIENTS, RECIPES: RECIPES, PANTRY: PANTRY,
+findIngredient: findIngredient, findRecipe: findRecipe, ingredientName: ingredientName, catName: catName,
+missingOf: missingOf, matchRecipes: matchRecipes, shoppingListText: shoppingListText,
+searchIngredients: searchIngredients
+};
+if (typeof module!== 'undefined' && module.exports) module.exports = api;
+root.FridgeRescue = api;
+})(typeof globalThis!== 'undefined'? globalThis: this);
+</script>
+<script>
+// ---------- 介面层：只在浏览器里跑 ----------
+(function () {
+if (typeof document === 'undefined') return;
+var API = globalThis.FridgeRescue;
+var KEY = 'fridge-rescue-v1';
+var state = { q: '', selected: [], urgent: [], openId: null};
+
+function $(id) { return document.getElementById(id);}
+function el(tag, cls, html) {
+var e = document.createElement(tag);
+if (cls) e.className = cls;
+if (html!= null) e.innerHTML = html;
+return e;
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');}
+
+function loadSaved() {
+try {
+if (typeof localStorage === 'undefined') return;
+var raw = localStorage.getItem(KEY);
+if (!raw) return;
+var data = JSON.parse(raw);
+if (Array.isArray(data.selected)) state.selected = data.selected.filter(function (id) { return API.findIngredient(id);});
+if (Array.isArray(data.urgent)) state.urgent = data.urgent.filter(function (id) { return state.selected.indexOf(id)!== -1;});
+} catch (e) { /* 存坏了就当没存过 */}
+}
+function save() {
+try {
+if (typeof localStorage === 'undefined') return;
+localStorage.setItem(KEY, JSON.stringify({ selected: state.selected, urgent: state.urgent}));
+} catch (e) { /* 无 localStorage 也能用，只是不记忆 */}
+}
+
+function currentMatch() { return API.matchRecipes(state.selected, state.urgent);}
+function displayedRecipes() {
+var m = currentMatch();
+return m.full.concat(m.miss1, m.miss2).map(function (x) { return x.recipe;});
+}
+
+function renderIngredients() {
+var box = $('ingGrid');
+box.innerHTML = '';
+if (state.q.trim()) {
+var list = API.searchIngredients(state.q);
+var wrap = el('div', 'inggrid');
+list.forEach(function (g) { wrap.appendChild(ingButton(g));});
+if (!list.length) box.appendChild(el('div', 'empty', '没找到这个食材，换个词试试，例如「土豆」或「td」。'));
+else box.appendChild(wrap);
+return;
+}
+API.CATEGORIES.forEach(function (c) {
+var items = API.INGREDIENTS.filter(function (g) { return g.cat === c.id;});
+if (!items.length) return;
+var sec = el('div', 'cat');
+sec.appendChild(el('h3', '', esc(c.name)));
+var wrap = el('div', 'inggrid');
+items.forEach(function (g) { wrap.appendChild(ingButton(g));});
+sec.appendChild(wrap);
+box.appendChild(sec);
+});
+}
+
+function ingButton(g) {
+var b = el('button', 'ing' + (state.selected.indexOf(g.id)!== -1? ' sel': ''), esc(g.name));
+b.onclick = function () { toggleSelect(g.id);};
+return b;
+}
+
+function renderSelected() {
+var box = $('selected');
+box.innerHTML = '';
+$('selCount').textContent = state.selected.length? '（已选 ' + state.selected.length + ' 样）': '';
+state.selected.forEach(function (id) {
+var g = API.findIngredient(id);
+if (!g) return;
+var chip = el('span', 'chip');
+var name = el('span', '', esc(g.name));
+chip.appendChild(name);
+var u = el('button', state.urgent.indexOf(id)!== -1? 'urgent-on': '', state.urgent.indexOf(id)!== -1? '临期 ✓': '临期');
+u.title = '点一下标记快过期了';
+u.onclick = function () { toggleUrgent(id);};
+chip.appendChild(u);
+var rm = el('button', 'rm', '×');
+rm.title = '去掉';
+rm.onclick = function () { toggleSelect(id);};
+chip.appendChild(rm);
+box.appendChild(chip);
+});
+if (!state.selected.length) box.appendChild(el('span', '', '还没选食材，先点上面的食材。'));
+}
+
+function cardHtml(item) {
+var r = item.recipe;
+var missNames = item.missing.map(function (id) { return API.ingredientName(id);}).join('、');
+var h = '<h3>' + esc(r.name) + (item.urgentHit? '<span class="urgent-tag">用了临期食材</span>': '') + '</h3>' +
+'<div class="meta">' + r.time + ' 分钟 · ' + esc(r.level) + '</div>';
+if (!item.missing.length) h += '<div class="ok">食材齐全，直接开做</div>';
+else h += '<div class="miss">还差 ' + item.missing.length + ' 样：' + esc(missNames) + '</div>';
+if (state.openId === r.id) {
+var ings = r.ings.map(function (x) { return API.ingredientName(x.id) + ' ' + x.amt;}).join('、');
+var steps = r.steps.map(function (s) { return '<li>' + esc(s) + '</li>';}).join('');
+h += '<div class="detail"><div class="ings">用料：' + esc(ings) + '</div><ol>' + steps + '</ol></div>';
+}
+return h;
+}
+
+function groupHtml(title, sub, items) {
+var sec = el('div', 'group');
+sec.appendChild(el('h2', '', esc(title) + ' <span class="n">' + items.length + ' 道</span>'));
+sec.appendChild(el('p', 'sub', esc(sub)));
+var wrap = el('div', 'cards');
+items.forEach(function (item) {
+var card = el('div', 'card', cardHtml(item));
+card.onclick = function () { toggleRecipe(item.recipe.id);};
+wrap.appendChild(card);
+});
+sec.appendChild(wrap);
+return sec;
+}
+
+function renderResults() {
+var box = $('results');
+box.innerHTML = '';
+if (!state.selected.length) {
+box.appendChild(el('div', 'empty', '先选几样冰箱里的食材，菜谱马上就出来。'));
+return;
+}
+var m = currentMatch();
+box.appendChild(groupHtml('食材齐全', '手头的料就够做，不用再买。', m.full));
+box.appendChild(groupHtml('只差 1 样', '顺路买一样就能做。', m.miss1));
+box.appendChild(groupHtml('只差 2 样', '差两样，看看值不值得跑一趟。', m.miss2));
+if (!m.full.length &&!m.miss1.length &&!m.miss2.length) {
+box.appendChild(el('div', 'empty', '这几样料暂时拼不出菜，再多选一两样试试。'));
+}
+}
+
+function toggleSelect(id) {
+var i = state.selected.indexOf(id);
+if (i === -1) state.selected.push(id);
+else {
+state.selected.splice(i, 1);
+var u = state.urgent.indexOf(id);
+if (u!== -1) state.urgent.splice(u, 1);
+}
+save();
+renderIngredients(); renderSelected(); renderResults();
+}
+
+function toggleUrgent(id) {
+var i = state.urgent.indexOf(id);
+if (i === -1) state.urgent.push(id); else state.urgent.splice(i, 1);
+save();
+renderSelected(); renderResults();
+}
+
+function toggleRecipe(id) {
+state.openId = (state.openId === id)? null: id;
+renderResults();
+}
+
+function clearAll() {
+state.selected = []; state.urgent = []; state.openId = null;
+save();
+renderIngredients(); renderSelected(); renderResults();
+var st = $('copyStatus'); if (st) st.textContent = '';
+var lt = $('listText'); if (lt) { lt.textContent = ''; lt.className = 'listtext';}
+}
+
+function copyShoppingList() {
+var text = API.shoppingListText(displayedRecipes(), state.selected);
+var st = $('copyStatus');
+var lt = $('listText');
+if (lt) { lt.textContent = text; lt.className = 'listtext show';}
+function done(ok) {
+if (st) st.textContent = ok? '已复制，去微信或备忘录粘贴就行。': '自动复制没成功，下面的清单可以长按选中手动复制。';
+return ok;
+}
+if (!displayedRecipes().length) {
+if (st) st.textContent = '先选食材，出了菜谱再复制缺料清单。';
+return Promise.resolve(false);
+}
+if (typeof navigator!== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+return navigator.clipboard.writeText(text).then(function () { return done(true);}, function () { return done(false);});
+}
+try {
+var ta = document.createElement('textarea');
+ta.value = text; document.body.appendChild(ta); ta.select();
+document.execCommand('copy');
+document.body.removeChild(ta);
+return Promise.resolve(done(true));
+} catch (e) {
+return Promise.resolve(done(false));
+}
+}
+
+$('q').addEventListener('input', function (e) { state.q = e.target.value; renderIngredients();});
+$('btnCopy').onclick = function () { copyShoppingList();};
+$('btnClear').onclick = clearAll;
+
+loadSaved();
+renderIngredients(); renderSelected(); renderResults();
+
+if (typeof globalThis!== 'undefined') {
+globalThis.FR = {
+state: state, renderIngredients: renderIngredients, renderSelected: renderSelected,
+renderResults: renderResults, toggleSelect: toggleSelect, toggleUrgent: toggleUrgent,
+toggleRecipe: toggleRecipe, clearAll: clearAll, copyShoppingList: copyShoppingList,
+currentMatch: currentMatch
+};
+}
+})();
+</script>
+</body>
+</html>
